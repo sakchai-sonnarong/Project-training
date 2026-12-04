@@ -3,7 +3,7 @@ import db  # นำเข้าไฟล์เชื่อมต่อฐาน�
 
 st.set_page_config(page_title="ระบบประเมินผลการอบรมขับขี่ (SQL Server)", layout="wide")
 
-# ตรวจสอบการเชื่อมต่อและสร้างบัญชี admin เริ่มต้น
+# ตรวจสอบการเชื่อมต่อ อัปเดตคอลัมน์ status และสร้างบัญชี admin เริ่มต้น
 try:
     db.init_admin()
 except Exception as e:
@@ -21,6 +21,8 @@ if "username" not in st.session_state:
     st.session_state.username = ""
 if "role" not in st.session_state:
     st.session_state.role = ""
+if "eval_flash_msg" not in st.session_state:
+    st.session_state.eval_flash_msg = ""
 
 
 def show_login_page():
@@ -66,7 +68,7 @@ def show_trainee_management():
 
     df_vehicles = db.get_vehicle_types()
     if df_vehicles.empty:
-        st.error("ไม่พบข้อมูลประเภทรถในตาราง VehicleTypes กรุณาเพิ่มข้อมูลในฐานข้อมูลก่อน")
+        st.error("ไม่พบข้อมูลประเภทรถในตาราง VehicleTypes กรุณาเพิ่มข้อมูลในเมนูจัดการประเภทรถก่อน")
         return
 
     vehicle_map = dict(zip(df_vehicles["vehicle_name"], df_vehicles["vehicle_type_id"]))
@@ -135,7 +137,6 @@ def show_trainee_management():
                     st.warning(f"ลบข้อมูลรหัสพนักงาน {sel_id} เรียบร้อยแล้ว")
                     st.rerun()
 
-    # แสดงตารางรายชื่อทั้งหมด
     st.divider()
     st.subheader("📋 รายชื่อผู้เข้าอบรมทั้งหมด")
     df_all = db.get_all_trainees()
@@ -145,6 +146,7 @@ def show_trainee_management():
             "full_name": "ชื่อ-นามสกุล",
             "department": "แผนก",
             "emp_type": "ประเภทพนักงาน",
+            "vehicle_type": "ประเภทรถที่เข้าอบรม",
             "vehicle_name": "ประเภทรถที่เข้าอบรม"
         })
         st.dataframe(df_display, use_container_width=True, hide_index=True)
@@ -153,47 +155,110 @@ def show_trainee_management():
 
 
 # ==========================================
-# ส่วนที่ 3: หน้าประเมินรายบุคคล (รองรับการนับจำนวนครั้งที่ผิด)
+# ส่วนที่ 3: หน้าประเมินรายบุคคล (รองรับบันทึกชั่วคราว / กลับมาสอบต่อ / แก้ไข)
 # ==========================================
 def show_evaluation_page():
     st.header("📝 ประเมินผลรายบุคคล")
-    df_trainees = db.get_all_trainees()
 
+    # แสดงข้อความแจ้งเตือนหลังบันทึกสำเร็จ
+    if st.session_state.eval_flash_msg:
+        st.success(st.session_state.eval_flash_msg)
+        st.session_state.eval_flash_msg = ""
+
+    # แสดงรายชื่อผู้ที่ยัง "กำลังประเมิน" ค้างอยู่ (ทุก User ที่ล็อกอินเห็นร่วมกันและมารับช่วงสอบต่อได้)
+    df_pending = db.get_in_progress_evaluations()
+    if not df_pending.empty:
+        with st.expander(f"⏳ รายชื่อผู้ที่กำลังประเมินค้างไว้ ({len(df_pending)} รายการ) - ทุก User สามารถมารับช่วงสอบต่อได้", expanded=True):
+            st.dataframe(
+                df_pending.drop(columns=["eval_id"]),
+                use_container_width=True,
+                hide_index=True
+            )
+
+    df_trainees = db.get_all_trainees()
     if df_trainees.empty:
         st.warning("กรุณาเพิ่มรายชื่อผู้เข้าอบรมก่อนทำการประเมิน")
         return
 
-    trainee_options = [
-        f"{r['emp_id']} - {r['full_name']} | {r['department']} ({r['vehicle_name']})"
-        for _, r in df_trainees.iterrows()
-    ]
-    selected_str = st.selectbox("เลือกผู้เข้าอบรม", trainee_options)
-    emp_id = selected_str.split(" - ")[0]
-    trainee_row = df_trainees[df_trainees["emp_id"] == emp_id].iloc[0]
+    col_sel1, col_sel2 = st.columns(2)
+    with col_sel1:
+        trainee_options = [
+            f"{r['emp_id']} - {r['full_name']} | {r['department']} ({r['vehicle_name']})"
+            for _, r in df_trainees.iterrows()
+        ]
+        selected_str = st.selectbox("1. เลือกผู้เข้าอบรม", trainee_options)
+        emp_id = selected_str.split(" - ")[0]
+        trainee_row = df_trainees[df_trainees["emp_id"] == emp_id].iloc[0]
 
     vehicle_type_id = int(trainee_row["vehicle_type_id"])
     vehicle_name = trainee_row["vehicle_name"]
     max_total_score = int(trainee_row["max_total_score"])
 
-    st.info(
-        f"**ผู้เข้าอบรม:** {trainee_row['full_name']} | "
-        f"**แผนก:** {trainee_row['department']} | "
-        f"**ประเภทรถที่อบรม:** {vehicle_name}"
-    )
+    # ดึงประวัติใบประเมินเดิมของพนักงานคนนี้ (ถ้ามีใบที่ 'กำลังประเมิน' จะถูกจัดไว้ลำดับแรก)
+    # ใส่รายการเดิมลงในตัวเลือก (ให้ 'กำลังประเมิน' ขึ้นก่อนเพื่อความสะดวกเวลาสลับคนหรือสลับ User กลับมาสอบต่อ)
+    for _, erow in df_existing.iterrows():
+        icon = "⏳ สอบต่อ" if erow["status"] == "กำลังประเมิน" else "✏️ แก้ไขผลเดิม"
+        label = (
+            f"{icon} | ใบประเมิน #{erow['eval_id']} ({erow['status']}) "
+            f"- คะแนน {erow['total_score']}/{max_total_score} "
+            f"[โดย: {erow['evaluator_name']} | {erow['eval_date_str']}]"
+        )
+        eval_mode_options.append(label)
+        eval_mode_map[label] = {
+            "eval_id": int(erow["eval_id"]),
+            "status": erow["status"],
+            "remark": erow["remark"],
+            "evaluator_name": erow["evaluator_name"]
+        }
+
+    new_eval_label = "➕ เริ่มใบประเมินใหม่"
+    eval_mode_options.append(new_eval_label)
+    eval_mode_map[new_eval_label] = None
+
+    # ถ้ามีใบที่กำลังประเมินค้างไว้ ให้เลือกใบนี้อัตโนมัติ แต่ถ้าไม่มีให้เลือก "เริ่มใบประเมินใหม่" เป็นค่าเริ่มต้น
+    default_idx = 0 if (not df_existing.empty and df_existing.iloc[0]["status"] == "กำลังประเมิน") else len(eval_mode_options) - 1
+
+    with col_sel2:
+        selected_mode_label = st.selectbox(
+            "2. เลือกรายการประเมิน (สอบต่อ / แก้ไข / เริ่มใหม่)",
+            eval_mode_options,
+            index=default_idx,
+            key=f"eval_mode_sel_{emp_id}"
+        )
+
+    active_eval = eval_mode_map[selected_mode_label]
+    active_eval_id = active_eval["eval_id"] if active_eval else None
+    mode_key = f"edit_{active_eval_id}" if active_eval_id else "new"
+
+    # โหลดจำนวนครั้งที่ทำผิดเดิมและหมายเหตุเดิม (กรณีสอบต่อหรือแก้ไข)
+    saved_mistakes = db.get_evaluation_mistakes_map(active_eval_id) if active_eval_id else {}
+    saved_remark = active_eval["remark"] if active_eval else ""
+
+    if active_eval_id:
+        st.warning(
+            f"📌 กำลังเปิด **ใบประเมิน #{active_eval_id}** (สถานะปัจจุบัน: **{active_eval['status']}**) "
+            f"| ผู้เข้าอบรม: **{trainee_row['full_name']}** ({vehicle_name}) "
+            f"| ผู้บันทึกล่าสุด: **{active_eval['evaluator_name']}** "
+            f"*(ผู้ใช้งานปัจจุบัน **{st.session_state.username}** สามารถทำต่อ แก้ไข หรือลบใบประเมินนี้ได้)*"
+        )
+    else:
+        st.info(
+            f"🆕 กำลังสร้างใบประเมินใหม่ | **ผู้เข้าอบรม:** {trainee_row['full_name']} | "
+            f"**แผนก:** {trainee_row['department']} | **ประเภทรถ:** {vehicle_name}"
+        )
 
     df_criteria = db.get_criteria_by_vehicle_id(vehicle_type_id)
     if df_criteria.empty:
         st.error(f"ไม่พบเกณฑ์การประเมินสำหรับรถประเภท: {vehicle_name}")
         return
 
-    st.caption("ระบุจำนวนครั้งที่ผู้เข้าอบรมทำผิดพลาดในแต่ละรายการ (หากไม่ผิดให้ใส่ 0)")
+    st.caption("ระบุจำนวนครั้งที่ผู้เข้าอบรมทำผิดพลาดในแต่ละรายการ สามารถบันทึกชั่วคราวไว้ก่อนเพื่อไปประเมินคนอื่นแล้วค่อยกลับมาทำต่อได้")
 
     topic_scores_list = []
     mistakes_list = []
     total_deducted = 0
     total_score = 0
 
-    # วนลูปแสดงรายการแยกตามลำดับข้อหลัก (topic_order)
     grouped = df_criteria.groupby(["topic_order", "topic_id", "topic_name", "max_topic_score"], sort=True)
 
     for (_, topic_id, topic_name, max_topic_score), group in grouped:
@@ -202,7 +267,9 @@ def show_evaluation_page():
 
         for _, item in group.iterrows():
             col_text, col_count, col_sub = st.columns([5, 2, 2])
+            crit_id = int(item["criteria_id"])
             points_per_time = int(item["deduct_per_time"])
+            default_count = saved_mistakes.get(crit_id, 0)
 
             with col_text:
                 st.markdown(f"**{item['criteria_name']}** *(หัก {points_per_time} คะแนน/ครั้ง)*")
@@ -212,9 +279,9 @@ def show_evaluation_page():
                     "จำนวนครั้ง",
                     min_value=0,
                     max_value=20,
-                    value=0,
+                    value=default_count,
                     step=1,
-                    key=f"cnt_{emp_id}_{item['criteria_id']}",
+                    key=f"cnt_{emp_id}_{mode_key}_{crit_id}",
                     label_visibility="collapsed"
                 )
 
@@ -229,7 +296,7 @@ def show_evaluation_page():
             if mistake_count > 0:
                 topic_deducted += item_deduct
                 mistakes_list.append({
-                    "criteria_id": int(item["criteria_id"]),
+                    "criteria_id": crit_id,
                     "mistake_count": int(mistake_count),
                     "deducted_points": int(item_deduct)
                 })
@@ -245,7 +312,12 @@ def show_evaluation_page():
         total_score += topic_score
 
     st.divider()
-    remark = st.text_input("หมายเหตุเพิ่มเติม (ถ้ามี)", placeholder="ระบุข้อเสนอแนะหรือบันทึกเพิ่มเติม...")
+    remark = st.text_input(
+        "หมายเหตุเพิ่มเติม (เช่น บันทึกว่าสอบถึงข้อไหนแล้ว)",
+        value=saved_remark,
+        placeholder="เช่น สอบข้อ 1 เสร็จแล้ว รอสอบข้อ 2-3 ช่วงบ่าย",
+        key=f"remark_{emp_id}_{mode_key}"
+    )
 
     # แสดง Metric สรุปคะแนนเรียลไทม์
     cols = st.columns(len(topic_scores_list) + 1)
@@ -253,21 +325,79 @@ def show_evaluation_page():
         cols[idx].metric(ts["topic_name"], f"{ts['topic_score']} คะแนน")
     cols[-1].metric("คะแนนรวมทั้งหมด", f"{total_score} / {max_total_score}")
 
-    if st.button("💾 บันทึกผลการประเมินลง SQL Server", type="primary", use_container_width=True):
+    # ปุ่มบันทึก 2 แบบ: บันทึกชั่วคราว (ไว้กลับมาสอบต่อ) และ บันทึกเสร็จสิ้น
+    btn_col1, btn_col2 = st.columns(2)
+    with btn_col1:
+        save_draft_btn = st.button(
+            "⏳ บันทึกชั่วคราว (ไว้กลับมาสอบต่อภายหลัง)",
+            use_container_width=True
+        )
+    with btn_col2:
+        save_final_btn = st.button(
+            "✅ บันทึกผลการประเมิน (เสร็จสิ้น)",
+            type="primary",
+            use_container_width=True
+        )
+
+    if save_draft_btn or save_final_btn:
+        new_status = "กำลังประเมิน" if save_draft_btn else "เสร็จสิ้น"
         try:
-            db.save_evaluation(
-                emp_id=emp_id,
-                vehicle_type_id=vehicle_type_id,
-                evaluator_user_id=st.session_state.user_id,
-                total_deducted=total_deducted,
-                total_score=total_score,
-                remark=remark,
-                topic_scores_list=topic_scores_list,
-                mistakes_list=mistakes_list
-            )
-            st.success(f"บันทึกผลการประเมินของรหัสพนักงาน {emp_id} สำเร็จ (คะแนนรวม {total_score}/{max_total_score})")
+            if active_eval_id:
+                db.update_evaluation(
+                    eval_id=active_eval_id,
+                    evaluator_user_id=st.session_state.user_id,
+                    total_deducted=total_deducted,
+                    total_score=total_score,
+                    remark=remark,
+                    status=new_status,
+                    topic_scores_list=topic_scores_list,
+                    mistakes_list=mistakes_list
+                )
+                st.session_state.eval_flash_msg = (
+                    f"อัปเดตใบประเมิน #{active_eval_id} ของ {trainee_row['full_name']} สำเร็จ "
+                    f"(สถานะ: {new_status} | คะแนน {total_score}/{max_total_score})"
+                )
+            else:
+                new_id = db.save_evaluation(
+                    emp_id=emp_id,
+                    vehicle_type_id=vehicle_type_id,
+                    evaluator_user_id=st.session_state.user_id,
+                    total_deducted=total_deducted,
+                    total_score=total_score,
+                    remark=remark,
+                    status=new_status,
+                    topic_scores_list=topic_scores_list,
+                    mistakes_list=mistakes_list
+                )
+                st.session_state.eval_flash_msg = (
+                    f"สร้างใบประเมิน #{new_id} ของ {trainee_row['full_name']} สำเร็จ "
+                    f"(สถานะ: {new_status} | คะแนน {total_score}/{max_total_score})"
+                )
+            st.rerun()
         except Exception as e:
             st.error(f"เกิดข้อผิดพลาดในการบันทึก: {e}")
+
+    # ส่วนลบใบประเมิน (แสดงเฉพาะเมื่อเลือกใบประเมินที่มีอยู่ในระบบแล้ว)
+    if active_eval_id:
+        st.divider()
+        with st.expander(f"🗑️ ลบใบประเมิน #{active_eval_id} (คลิกเพื่อเปิดเมนูการลบ)"):
+            st.caption("การลบใบประเมินจะลบทั้งคะแนนแยกข้อหลักและรายการข้อผิดพลาดของใบประเมินนี้ออกจากฐานข้อมูลอย่างถาวร")
+            confirm_del = st.checkbox(
+                f"ยืนยันการลบใบประเมิน #{active_eval_id} ของ {trainee_row['full_name']}",
+                key=f"confirm_del_eval_{active_eval_id}"
+            )
+            if st.button(
+                "🗑️ ยืนยันลบใบประเมินนี้ถาวร",
+                type="primary",
+                disabled=not confirm_del,
+                key=f"btn_del_eval_{active_eval_id}"
+            ):
+                try:
+                    db.delete_evaluation(active_eval_id)
+                    st.session_state.eval_flash_msg = f"ลบใบประเมิน #{active_eval_id} ของ {trainee_row['full_name']} เรียบร้อยแล้ว"
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"เกิดข้อผิดพลาดในการลบใบประเมิน: {e}")
 
 
 # ==========================================
@@ -282,13 +412,25 @@ def show_summary_page():
         return
 
     vehicle_map = dict(zip(df_vehicles["vehicle_name"], df_vehicles["vehicle_type_id"]))
-    selected_vehicle_name = st.selectbox("เลือกประเภทรถที่ต้องการดูสรุปคะแนน", list(vehicle_map.keys()))
-    selected_vehicle_id = vehicle_map[selected_vehicle_name]
 
+    col_f1, col_f2 = st.columns(2)
+    with col_f1:
+        selected_vehicle_name = st.selectbox("เลือกประเภทรถที่ต้องการดูสรุปคะแนน", list(vehicle_map.keys()))
+    with col_f2:
+        status_filter = st.selectbox("กรองตามสถานะการประเมิน", ["ทั้งหมด", "เสร็จสิ้น", "กำลังประเมิน"])
+
+    selected_vehicle_id = vehicle_map[selected_vehicle_name]
     df = db.get_evaluation_summary(selected_vehicle_id)
+
     if df.empty:
         st.info(f"ยังไม่มีข้อมูลผลการประเมินสำหรับ {selected_vehicle_name}")
         return
+
+    if status_filter != "ทั้งหมด":
+        df = df[df["สถานะ"] == status_filter]
+        if df.empty:
+            st.info(f"ไม่พบข้อมูลที่มีสถานะ '{status_filter}'")
+            return
 
     # เรียงลำดับชื่อหัวข้อหลักตาม topic_order
     topic_cols = (
@@ -300,7 +442,7 @@ def show_summary_page():
 
     pivot_df = df.pivot_table(
         index=[
-            "eval_id", "รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก",
+            "eval_id", "รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก", "สถานะ",
             "total_score", "max_total_score", "รายละเอียดข้อผิดพลาด",
             "หมายเหตุ", "ผู้ประเมิน", "วันที่ประเมิน"
         ],
@@ -314,7 +456,7 @@ def show_summary_page():
     )
 
     display_cols = (
-        ["รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก"]
+        ["รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก", "สถานะ"]
         + topic_cols
         + ["คะแนนรวมทั้งหมด/20", "รายละเอียดข้อผิดพลาด", "หมายเหตุ", "ผู้ประเมิน", "วันที่ประเมิน"]
     )
@@ -419,7 +561,6 @@ def show_criteria_management():
             df_topics = db.get_topics_by_vehicle_id(sel_veh_id)
             current_sum = int(df_topics["max_topic_score"].sum()) if not df_topics.empty else 0
 
-            # แจ้งเตือนตรวจสอบผลรวมคะแนนเต็มของหัวข้อหลักเทียบกับคะแนนเต็มของรถ
             if current_sum == veh_max_score:
                 st.success(f"ผลรวมคะแนนเต็มทุกหัวข้อหลัก: **{current_sum} / {veh_max_score} คะแนน** (ครบตามเกณฑ์)")
             else:
