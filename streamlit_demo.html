@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินผลการอบรมขับขี่ (Streamlit Demo)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans Thai', 'sans-serif'],
+                    },
+                    colors: {
+                        stRed: '#ff4b4b',
+                        stRedHover: '#ff3333',
+                        stSidebar: '#f0f2f6',
+                        stText: '#31333f',
+                        stBorder: '#e6eaf1',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', sans-serif;
+            color: #31333f;
+            background-color: #ffffff;
+        }
+        /* Custom Checkbox & Radio matching Streamlit */
+        input[type="checkbox"], input[type="radio"] {
+            accent-color: #ff4b4b;
+        }
+        /* Subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Streamlit-style Accent Bar -->
+    <div class="h-1 w-full bg-gradient-to-r from-[#ff4b4b] via-[#ff7b54] to-[#ffb26b] fixed top-0 left-0 z-50"></div>
+
+    <!-- ==========================================
+         VIEW 1: LOGIN / REGISTER PAGE
+         ========================================== -->
+    <div id="login-view" class="min-h-screen flex items-center justify-center bg-white px-4 py-12">
+        <div class="w-full max-w-lg">
+            <div class="mb-6">
+                <h1 class="text-2xl sm:text-3xl font-bold text-[#31333f] flex items-center gap-2">
+                    <span>🔐</span> เข้าสู่ระบบประเมินผลการอบรม
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">ระบบจำลองการทำงาน Streamlit + SQL Server (Interactive Demo)</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200 mb-6">
+                <button id="tab-btn-login" onclick="switchAuthTab('login')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition-colors">
+                    เข้าสู่ระบบ (Login)
+                </button>
+                <button id="tab-btn-register" onclick="switchAuthTab('register')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-colors">
+                    สมัครผู้ใช้งานใหม่ (Register)
+                </button>
+            </div>
+
+            <!-- Auth Notification Area -->
+            <div id="auth-alert" class="hidden mb-4 p-3.5 rounded-lg text-sm font-medium"></div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-[#31333f] mb-1.5">ชื่อผู้ใช้งาน (Username)</label>
+                    <input type="text" id="login-username" placeholder="ค่าเริ่มต้น: admin" required
+                        class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-[#31333f] mb-1.5">รหัสผ่าน (Password)</label>
+                    <input type="password" id="login-password" placeholder="ค่าเริ่มต้น: 1234" required
+                        class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none transition">
+                </div>
+                <div class="pt-1">
+                    <button type="submit" class="w-full py-2.5 px-4 bg-[#ff4b4b] hover:bg-[#e63e3e] text-white font-medium rounded-lg text-sm transition shadow-sm">
+                        เข้าสู่ระบบ
+                    </button>
+                </div>
+                <p class="text-xs text-gray-400 text-center pt-1">💡 ทดลองเข้าใช้งานด้วย User: <span class="font-semibold text-gray-600">admin</span> / Pass: <span class="font-semibold text-gray-600">1234</span></p>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" onsubmit="handleRegister(event)" class="hidden bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-[#31333f] mb-1.5">ตั้งชื่อผู้ใช้งานใหม่</label>
+                    <input type="text" id="reg-username" placeholder="กรอกชื่อผู้ใช้งาน" required
+                        class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-[#31333f] mb-1.5">ตั้งรหัสผ่านใหม่</label>
+                    <input type="password" id="reg-password" placeholder="กรอกรหัสผ่าน" required
+                        class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-[#31333f] mb-1.5">ยืนยันรหัสผ่าน</label>
+                    <input type="password" id="reg-confirm" placeholder="กรอกรหัสผ่านอีกครั้ง" required
+                        class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none transition">
+                </div>
+                <div class="pt-1">
+                    <button type="submit" class="w-full py-2.5 px-4 bg-[#ff4b4b] hover:bg-[#e63e3e] text-white font-medium rounded-lg text-sm transition shadow-sm">
+                        สร้างบัญชี
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         VIEW 2: MAIN APPLICATION (SIDEBAR + CONTENT)
+         ========================================== -->
+    <div id="app-view" class="hidden min-h-screen flex flex-col md:flex-row">
+
+        <!-- Mobile Top Bar -->
+        <div class="md:hidden flex items-center justify-between bg-[#f0f2f6] px-4 py-3 border-b border-gray-200 mt-1">
+            <span class="font-bold text-[#31333f] flex items-center gap-2">🧭 เมนูหลัก</span>
+            <button onclick="toggleMobileSidebar()" class="p-2 rounded-lg bg-white border border-gray-200 text-sm font-medium">
+                ☰ เปิดเมนู
+            </button>
+        </div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="hidden md:flex flex-col w-full md:w-72 bg-[#f0f2f6] border-r border-gray-200 p-6 shrink-0 md:min-h-screen">
+            <div class="mb-6">
+                <h2 class="text-xl font-bold text-[#31333f] flex items-center gap-2">
+                    <span>🧭</span> เมนูหลัก
+                </h2>
+                <p class="text-sm text-gray-600 mt-2">
+                    ผู้ใช้งาน: <strong id="sidebar-username" class="text-[#31333f]">admin</strong>
+                </p>
+            </div>
+
+            <div class="mb-6">
+                <p class="text-xs font-medium text-gray-500 mb-3">เลือกหน้าการทำงาน</p>
+                <div class="space-y-2.5">
+                    <label class="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-gray-200/60 transition">
+                        <input type="radio" name="nav-menu" value="trainees" checked onchange="navigate('trainees')" class="w-4 h-4">
+                        <span class="text-sm font-medium text-[#31333f]">จัดการรายชื่อผู้เข้าอบรม</span>
+                    </label>
+                    <label class="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-gray-200/60 transition">
+                        <input type="radio" name="nav-menu" value="evaluate" onchange="navigate('evaluate')" class="w-4 h-4">
+                        <span class="text-sm font-medium text-[#31333f]">ประเมินรายบุคคล</span>
+                    </label>
+                    <label class="flex items-center gap-3 p-2.5 rounded-lg cursor-pointer hover:bg-gray-200/60 transition">
+                        <input type="radio" name="nav-menu" value="summary" onchange="navigate('summary')" class="w-4 h-4">
+                        <span class="text-sm font-medium text-[#31333f]">สรุปคะแนนรายบุคคล</span>
+                    </label>
+                </div>
+            </div>
+
+            <hr class="border-gray-300 my-4">
+
+            <button onclick="handleLogout()" class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 border border-gray-300 text-[#31333f] font-medium rounded-lg text-sm transition flex items-center justify-center gap-2 shadow-sm">
+                <span>🚪</span> ออกจากระบบ
+            </button>
+
+            <div class="mt-auto pt-8 text-xs text-gray-400">
+                <p>ฐานข้อมูลจำลอง: localStorage</p>
+                <button onclick="resetDemoData()" class="mt-1 underline hover:text-gray-600">รีเซ็ตข้อมูลตัวอย่างเริ่มต้น</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-5 sm:p-8 md:p-10 max-w-6xl w-full mx-auto overflow-x-hidden">
+
+            <!-- Global Toast/Alert Banner -->
+            <div id="main-alert" class="hidden mb-6 p-4 rounded-lg text-sm font-medium"></div>
+
+            <!-- ==========================================
+                 PAGE 1: จัดการรายชื่อผู้เข้าอบรม
+                 ========================================== -->
+            <section id="page-trainees" class="space-y-6">
+                <h1 class="text-2xl sm:text-3xl font-bold text-[#31333f] flex items-center gap-2">
+                    <span>👥</span> จัดการรายชื่อผู้เข้าอบรม
+                </h1>
+
+                <!-- Tabs -->
+                <div class="flex border-b border-gray-200">
+                    <button id="t-tab-add" onclick="switchTraineeTab('add')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition">
+                        ➕ เพิ่มรายชื่อใหม่
+                    </button>
+                    <button id="t-tab-edit" onclick="switchTraineeTab('edit')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition">
+                        ✏️ แก้ไข / ลบรายชื่อ
+                    </button>
+                </div>
+
+                <!-- Tab Content: Add Trainee -->
+                <div id="trainee-add-panel" class="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+                    <form id="add-trainee-form" onsubmit="handleAddTrainee(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-1">รหัสพนักงาน *</label>
+                                <input type="text" id="add-emp-id" placeholder="เช่น EMP004" required
+                                    class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ประเภทพนักงาน *</label>
+                                <select id="add-emp-type" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none">
+                                    <option value="พนักงานประจำ">พนักงานประจำ</option>
+                                    <option value="พนักงานสัญญาจ้าง (Subcontract)">พนักงานสัญญาจ้าง (Subcontract)</option>
+                                    <option value="พนักงานทดลองงาน">พนักงานทดลองงาน</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ชื่อ-นามสกุล *</label>
+                                <input type="text" id="add-full-name" placeholder="เช่น มานะ ตั้งใจ" required
+                                    class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ประเภทรถที่เข้าอบรม *</label>
+                                <select id="add-vehicle-type" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none">
+                                    <option value="รถโฟล์คลิฟท์ (Forklift)">รถโฟล์คลิฟท์ (Forklift)</option>
+                                    <option value="รถกระบะ / รถยนต์">รถกระบะ / รถยนต์</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium mb-1">แผนก *</label>
+                                <input type="text" id="add-department" placeholder="เช่น คลังสินค้า, จัดส่ง, ผลิต" required
+                                    class="w-full px-3.5 py-2.5 bg-[#f0f2f6] border border-transparent focus:border-[#ff4b4b] focus:bg-white rounded-lg text-sm outline-none">
+                            </div>
+                        </div>
+                        <div class="pt-2">
+                            <button type="submit" class="px-5 py-2.5 bg-white hover:bg-gray-50 border border-gray-300 text-[#31333f] font-medium rounded-lg text-sm transition shadow-sm">
+                                บันทึกข้อมูลผู้เข้าอบรม
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Tab Content: Edit / Delete Trainee -->
+                <div id="trainee-edit-panel" class="hidden bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1.5">เลือกผู้เข้าอบรมที่ต้องการแก้ไขหรือลบ</label>
+                        <select id="edit-select-trainee" onchange="populateEditForm()" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none"></select>
+                    </div>
+
+                    <form id="edit-trainee-form" onsubmit="handleUpdateTrainee(event)" class="space-y-4 pt-2 border-t border-gray-100">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-1 text-gray-500">รหัสพนักงาน (ไม่สามารถแก้ไขได้)</label>
+                                <input type="text" id="edit-emp-id" disabled class="w-full px-3.5 py-2.5 bg-gray-100 text-gray-500 rounded-lg text-sm cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ประเภทพนักงาน</label>
+                                <select id="edit-emp-type" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none">
+                                    <option value="พนักงานประจำ">พนักงานประจำ</option>
+                                    <option value="พนักงานสัญญาจ้าง (Subcontract)">พนักงานสัญญาจ้าง (Subcontract)</option>
+                                    <option value="พนักงานทดลองงาน">พนักงานทดลองงาน</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ชื่อ-นามสกุล</label>
+                                <input type="text" id="edit-full-name" required class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">ประเภทรถที่เข้าอบรม</label>
+                                <select id="edit-vehicle-type" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none">
+                                    <option value="รถโฟล์คลิฟท์ (Forklift)">รถโฟล์คลิฟท์ (Forklift)</option>
+                                    <option value="รถกระบะ / รถยนต์">รถกระบะ / รถยนต์</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium mb-1">แผนก</label>
+                                <input type="text" id="edit-department" required class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                            <button type="submit" class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 border border-gray-300 text-[#31333f] font-medium rounded-lg text-sm transition">
+                                💾 บันทึกการแก้ไข
+                            </button>
+                            <button type="button" onclick="handleDeleteTrainee()" class="w-full py-2.5 px-4 bg-[#ff4b4b] hover:bg-[#e63e3e] text-white font-medium rounded-lg text-sm transition">
+                                🗑️ ลบรายชื่อนี้
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <hr class="border-gray-200">
+
+                <!-- Trainee Table -->
+                <div>
+                    <h2 class="text-lg font-semibold text-[#31333f] mb-3 flex items-center gap-2">
+                        <span>📋</span> รายชื่อผู้เข้าอบรมทั้งหมด
+                    </h2>
+                    <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-[#f0f2f6] text-gray-600 border-b border-gray-200">
+                                    <th class="py-3 px-4 font-semibold">รหัสพนักงาน</th>
+                                    <th class="py-3 px-4 font-semibold">ชื่อ-นามสกุล</th>
+                                    <th class="py-3 px-4 font-semibold">แผนก</th>
+                                    <th class="py-3 px-4 font-semibold">ประเภทพนักงาน</th>
+                                    <th class="py-3 px-4 font-semibold">ประเภทรถที่เข้าอบรม</th>
+                                </tr>
+                            </thead>
+                            <tbody id="trainees-table-body" class="divide-y divide-gray-100 bg-white">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 PAGE 2: ประเมินรายบุคคล
+                 ========================================== -->
+            <section id="page-evaluate" class="hidden space-y-6">
+                <h1 class="text-2xl sm:text-3xl font-bold text-[#31333f] flex items-center gap-2">
+                    <span>📝</span> ประเมินผลรายบุคคล
+                </h1>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1.5">เลือกผู้เข้าอบรม</label>
+                    <select id="eval-select-trainee" onchange="renderEvaluationForm()" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none border border-transparent focus:border-[#ff4b4b]"></select>
+                </div>
+
+                <!-- Streamlit Info Banner -->
+                <div id="eval-info-banner" class="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-3.5 rounded-lg text-sm">
+                    <!-- Populated via JS -->
+                </div>
+
+                <p class="text-xs text-gray-500">ระบุจำนวนครั้งที่ผู้เข้าอบรมทำผิดพลาดในแต่ละรายการด้วยปุ่ม - / + (หากไม่ผิดให้คงค่า 0 ไว้)</p>
+
+                <!-- Dynamic Criteria Container -->
+                <div id="eval-criteria-container" class="space-y-6">
+                    <!-- Populated via JS -->
+                </div>
+
+                <hr class="border-gray-200">
+
+                <!-- Real-time Metrics -->
+                <div id="eval-metrics-container" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <!-- Populated via JS -->
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button type="button" onclick="resetEvaluationCounts()" class="py-3 px-4 bg-white hover:bg-gray-50 border border-gray-300 text-[#31333f] font-medium rounded-lg text-sm transition shadow-sm flex items-center justify-center gap-2">
+                        <span>🔄</span> รีเซ็ตจำนวนครั้ง
+                    </button>
+                    <button type="button" onclick="handleSaveEvaluation()" class="sm:col-span-2 py-3 px-4 bg-[#ff4b4b] hover:bg-[#e63e3e] text-white font-medium rounded-lg text-sm transition shadow-sm flex items-center justify-center gap-2">
+                        <span>💾</span> บันทึกผลการประเมิน
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==========================================
+                 PAGE 3: สรุปคะแนนรายบุคคล
+                 ========================================== -->
+            <section id="page-summary" class="hidden space-y-6">
+                <h1 class="text-2xl sm:text-3xl font-bold text-[#31333f] flex items-center gap-2">
+                    <span>📊</span> สรุปคะแนนการประเมินรายบุคคล
+                </h1>
+
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div class="w-full sm:w-80">
+                        <label class="block text-sm font-medium mb-1.5">เลือกประเภทรถที่ต้องการดูสรุปคะแนน</label>
+                        <select id="summary-vehicle-filter" onchange="renderSummaryTable()" class="w-full px-3.5 py-2.5 bg-[#f0f2f6] rounded-lg text-sm outline-none border border-transparent focus:border-[#ff4b4b]">
+                            <option value="รถโฟล์คลิฟท์ (Forklift)">รถโฟล์คลิฟท์ (Forklift)</option>
+                            <option value="รถกระบะ / รถยนต์">รถกระบะ / รถยนต์</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="downloadSummaryCSV()" class="px-5 py-2.5 bg-white hover:bg-gray-50 border border-gray-300 text-[#31333f] font-medium rounded-lg text-sm transition shadow-sm flex items-center justify-center gap-2">
+                        <span>📥</span> ดาวน์โหลดตารางสรุปคะแนน (CSV / Excel)
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-gray-200 rounded-xl shadow-sm">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead id="summary-table-head" class="bg-[#f0f2f6] text-gray-600 border-b border-gray-200">
+                            <!-- Populated via JS -->
+                        </thead>
+                        <tbody id="summary-table-body" class="divide-y divide-gray-100 bg-white">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==========================================
+         JAVASCRIPT APPLICATION LOGIC
+         ========================================== -->
+    <script>
+        // ------------------------------------------
+        // 1. STATIC CRITERIA DATABASE (จำลองตาราง EvaluationCriteria)
+        // ------------------------------------------
+        const VEHICLE_CRITERIA = {
+            "รถโฟล์คลิฟท์ (Forklift)": [
+                {
+                    main_topic: "1. การตรวจเช็กก่อนขับ",
+                    max_score: 5,
+                    items: [
+                        { id: "fk_1", label: "ไม่ตรวจเช็กสภาพรถและระดับน้ำมัน", deduct: 2 },
+                        { id: "fk_2", label: "ไม่คาดเข็มขัดนิรภัยก่อนออกรถ", deduct: 3 }
+                    ]
+                },
+                {
+                    main_topic: "2. ทักษะการขับขี่และยกย้าย",
+                    max_score: 10,
+                    items: [
+                        { id: "fk_3", label: "ยกงาสูงเกิน 15-20 ซม. ขณะขับขี่", deduct: 3 },
+                        { id: "fk_4", label: "ขับรถเร็วเกินกำหนดในพื้นที่ปฏิบัติงาน", deduct: 3 },
+                        { id: "fk_5", label: "วางพาเลทไม่ตรงจุดหรือชนสิ่งกีดขวาง", deduct: 4 }
+                    ]
+                },
+                {
+                    main_topic: "3. ความปลอดภัยและการจอด",
+                    max_score: 5,
+                    items: [
+                        { id: "fk_6", label: "ไม่บีบแตรเตือนเมื่อถึงทางแยกหรือมุมอับ", deduct: 2 },
+                        { id: "fk_7", label: "จอดรถไม่ลดงาลงพื้นและไม่ดึงเบรกมือ", deduct: 3 }
+                    ]
+                }
+            ],
+            "รถกระบะ / รถยนต์": [
+                {
+                    main_topic: "1. การเตรียมความพร้อม",
+                    max_score: 5,
+                    items: [
+                        { id: "car_1", label: "ไม่ปรับกระจกมองข้างและเบาะนั่ง", deduct: 2 },
+                        { id: "car_2", label: "ไม่คาดเข็มขัดนิรภัย", deduct: 3 }
+                    ]
+                },
+                {
+                    main_topic: "2. การควบคุมรถและกฎจราจร",
+                    max_score: 10,
+                    items: [
+                        { id: "car_3", label: "ไม่เปิดไฟเลี้ยวก่อนเปลี่ยนเลนหรือเลี้ยว", deduct: 3 },
+                        { id: "car_4", label: "ขับรถเร็วเกินกำหนดในเขตโรงงาน", deduct: 4 },
+                        { id: "car_5", label: "ไม่หยุดรถหลังเส้นหยุดหรือทางม้าลาย", deduct: 3 }
+                    ]
+                },
+                {
+                    main_topic: "3. การถอยจอด",
+                    max_score: 5,
+                    items: [
+                        { id: "car_6", label: "ถอยจอดไม่ตรงช่องหรือชนกรวย", deduct: 5 }
+                    ]
+                }
+            ]
+        };
+
+        // ------------------------------------------
+        // 2. INITIAL SAMPLE DATA (ข้อมูลตัวอย่างเริ่มต้น)
+        // ------------------------------------------
+        const DEFAULT_USERS = [
+            { username: "admin", password: "1234" }
+        ];
+
+        const DEFAULT_TRAINEES = [
+            { emp_id: "EMP001", full_name: "สมชาย ใจดี", department: "คลังสินค้า", emp_type: "พนักงานประจำ", vehicle_type: "รถโฟล์คลิฟท์ (Forklift)" },
+            { emp_id: "EMP002", full_name: "สมหญิง รักงาน", department: "จัดส่ง", emp_type: "พนักงานประจำ", vehicle_type: "รถโฟล์คลิฟท์ (Forklift)" },
+            { emp_id: "EMP003", full_name: "วิชัย ขับดี", department: "ธุรการ", emp_type: "พนักงานสัญญาจ้าง (Subcontract)", vehicle_type: "รถกระบะ / รถยนต์" }
+        ];
+
+        const DEFAULT_EVALUATIONS = [
+            {
+                eval_id: 1,
+                emp_id: "EMP001",
+                vehicle_type: "รถโฟล์คลิฟท์ (Forklift)",
+                topic_scores: {
+                    "1. การตรวจเช็กก่อนขับ": 5,
+                    "2. ทักษะการขับขี่และยกย้าย": 7,
+                    "3. ความปลอดภัยและการจอด": 5
+                },
+                total_score: 17,
+                deducted_details: "ขับรถเร็วเกินกำหนดในพื้นที่ปฏิบัติงาน (ผิด 1 ครั้ง, -3 คะแนน)",
+                eval_date: "2026-12-01 09:30"
+            },
+            {
+                eval_id: 2,
+                emp_id: "EMP002",
+                vehicle_type: "รถโฟล์คลิฟท์ (Forklift)",
+                topic_scores: {
+                    "1. การตรวจเช็กก่อนขับ": 3,
+                    "2. ทักษะการขับขี่และยกย้าย": 4,
+                    "3. ความปลอดภัยและการจอด": 3
+                },
+                total_score: 10,
+                deducted_details: "ไม่ตรวจเช็กสภาพรถและระดับน้ำมัน (ผิด 1 ครั้ง, -2 คะแนน), ยกงาสูงเกิน 15-20 ซม. ขณะขับขี่ (ผิด 2 ครั้ง, -6 คะแนน), ไม่บีบแตรเตือนเมื่อถึงทางแยกหรือมุมอับ (ผิด 1 ครั้ง, -2 คะแนน)",
+                eval_date: "2026-12-02 10:45"
+            },
+            {
+                eval_id: 3,
+                emp_id: "EMP003",
+                vehicle_type: "รถกระบะ / รถยนต์",
+                topic_scores: {
+                    "1. การเตรียมความพร้อม": 5,
+                    "2. การควบคุมรถและกฎจราจร": 10,
+                    "3. การถอยจอด": 5
+                },
+                total_score: 20,
+                deducted_details: "ไม่มีข้อผิดพลาด",
+                eval_date: "2026-12-02 14:15"
+            }
+        ];
+
+        // State Management with localStorage
+        let users = JSON.parse(localStorage.getItem("st_demo_users")) || [...DEFAULT_USERS];
+        let trainees = JSON.parse(localStorage.getItem("st_demo_trainees")) || [...DEFAULT_TRAINEES];
+        let evaluations = JSON.parse(localStorage.getItem("st_demo_evaluations")) || [...DEFAULT_EVALUATIONS];
+        let currentUser = localStorage.getItem("st_demo_current_user") || null;
+
+        function saveState() {
+            localStorage.setItem("st_demo_users", JSON.stringify(users));
+            localStorage.setItem("st_demo_trainees", JSON.stringify(trainees));
+            localStorage.setItem("st_demo_evaluations", JSON.stringify(evaluations));
+            if (currentUser) {
+                localStorage.setItem("st_demo_current_user", currentUser);
+            } else {
+                localStorage.removeItem("st_demo_current_user");
+            }
+        }
+
+        function resetDemoData() {
+            users = [...DEFAULT_USERS];
+            trainees = [...DEFAULT_TRAINEES];
+            evaluations = [...DEFAULT_EVALUATIONS];
+            saveState();
+            renderTraineesTable();
+            populateEditDropdown();
+            populateEvalDropdown();
+            renderSummaryTable();
+            showMainAlert("รีเซ็ตข้อมูลตัวอย่างกลับเป็นค่าเริ่มต้นเรียบร้อยแล้ว", "info");
+        }
+
+        // ------------------------------------------
+        // 3. NOTIFICATION HELPERS
+        // ------------------------------------------
+        function showAuthAlert(message, type = "error") {
+            const el = document.getElementById("auth-alert");
+            el.textContent = message;
+            el.className = "mb-4 p-3.5 rounded-lg text-sm font-medium " + (
+                type === "success" ? "bg-green-50 text-green-800 border border-green-200" :
+                type === "warning" ? "bg-yellow-50 text-yellow-800 border border-yellow-200" :
+                "bg-red-50 text-red-800 border border-red-200"
+            );
+        }
+
+        function hideAuthAlert() {
+            const el = document.getElementById("auth-alert");
+            el.classList.add("hidden");
+        }
+
+        let mainAlertTimer = null;
+        function showMainAlert(message, type = "success") {
+            const el = document.getElementById("main-alert");
+            el.textContent = message;
+            el.className = "mb-6 p-4 rounded-lg text-sm font-medium " + (
+                type === "success" ? "bg-green-50 text-green-800 border border-green-200" :
+                type === "warning" ? "bg-yellow-50 text-yellow-800 border border-yellow-200" :
+                type === "info" ? "bg-blue-50 text-blue-800 border border-blue-200" :
+                "bg-red-50 text-red-800 border border-red-200"
+            );
+            if (mainAlertTimer) clearTimeout(mainAlertTimer);
+            mainAlertTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+        }
+
+        // ------------------------------------------
+        // 4. AUTHENTICATION LOGIC (LOGIN / REGISTER)
+        // ------------------------------------------
+        function switchAuthTab(tab) {
+            hideAuthAlert();
+            const loginForm = document.getElementById("login-form");
+            const regForm = document.getElementById("register-form");
+            const btnLogin = document.getElementById("tab-btn-login");
+            const btnReg = document.getElementById("tab-btn-register");
+
+            if (tab === "login") {
+                loginForm.classList.remove("hidden");
+                regForm.classList.add("hidden");
+                btnLogin.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition-colors";
+                btnReg.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-colors";
+            } else {
+                loginForm.classList.add("hidden");
+                regForm.classList.remove("hidden");
+                btnReg.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition-colors";
+                btnLogin.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition-colors";
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById("login-username").value.trim();
+            const password = document.getElementById("login-password").value;
+
+            const found = users.find(u => u.username === username && u.password === password);
+            if (found) {
+                currentUser = username;
+                saveState();
+                enterApp();
+            } else {
+                showAuthAlert("ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง (ค่าเริ่มต้น: admin / 1234)", "error");
+            }
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById("reg-username").value.trim();
+            const password = document.getElementById("reg-password").value;
+            const confirm = document.getElementById("reg-confirm").value;
+
+            if (!username || !password) {
+                showAuthAlert("กรุณากรอกข้อมูลให้ครบถ้วน", "warning");
+                return;
+            }
+            if (password !== confirm) {
+                showAuthAlert("รหัสผ่านไม่ตรงกัน", "error");
+                return;
+            }
+            if (users.some(u => u.username === username)) {
+                showAuthAlert("ชื่อผู้ใช้งานนี้มีอยู่ในระบบแล้ว", "error");
+                return;
+            }
+
+            users.push({ username, password });
+            saveState();
+            document.getElementById("register-form").reset();
+            switchAuthTab("login");
+            showAuthAlert("สร้างบัญชีสำเร็จ! กรุณาเข้าสู่ระบบ", "success");
+        }
+
+        function enterApp() {
+            hideAuthAlert();
+            document.getElementById("login-view").classList.add("hidden");
+            document.getElementById("app-view").classList.remove("hidden");
+            document.getElementById("sidebar-username").textContent = currentUser;
+            navigate("trainees");
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            saveState();
+            document.getElementById("app-view").classList.add("hidden");
+            document.getElementById("login-view").classList.remove("hidden");
+            document.getElementById("login-form").reset();
+            hideAuthAlert();
+        }
+
+        // ------------------------------------------
+        // 5. NAVIGATION & SIDEBAR
+        // ------------------------------------------
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById("sidebar");
+            sidebar.classList.toggle("hidden");
+            sidebar.classList.toggle("flex");
+        }
+
+        function navigate(page) {
+            const pages = ["trainees", "evaluate", "summary"];
+            pages.forEach(p => {
+                const el = document.getElementById("page-" + p);
+                if (el) el.classList.toggle("hidden", p !== page);
+            });
+
+            // Sync sidebar radio button
+            const radio = document.querySelector(`input[name="nav-menu"][value="${page}"]`);
+            if (radio) radio.checked = true;
+
+            // Close mobile sidebar after navigating
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById("sidebar");
+                sidebar.classList.add("hidden");
+                sidebar.classList.remove("flex");
+            }
+
+            // Refresh view data
+            if (page === "trainees") {
+                renderTraineesTable();
+                populateEditDropdown();
+            } else if (page === "evaluate") {
+                populateEvalDropdown();
+            } else if (page === "summary") {
+                renderSummaryTable();
+            }
+        }
+
+        // ------------------------------------------
+        // 6. PAGE 1: TRAINEE MANAGEMENT (CRUD)
+        // ------------------------------------------
+        function switchTraineeTab(tab) {
+            const addPanel = document.getElementById("trainee-add-panel");
+            const editPanel = document.getElementById("trainee-edit-panel");
+            const btnAdd = document.getElementById("t-tab-add");
+            const btnEdit = document.getElementById("t-tab-edit");
+
+            if (tab === "add") {
+                addPanel.classList.remove("hidden");
+                editPanel.classList.add("hidden");
+                btnAdd.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition";
+                btnEdit.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition";
+            } else {
+                addPanel.classList.add("hidden");
+                editPanel.classList.remove("hidden");
+                btnEdit.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-[#ff4b4b] text-[#ff4b4b] transition";
+                btnAdd.className = "px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition";
+                populateEditDropdown();
+            }
+        }
+
+        function renderTraineesTable() {
+            const tbody = document.getElementById("trainees-table-body");
+            tbody.innerHTML = "";
+
+            if (trainees.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-gray-400">ยังไม่มีรายชื่อผู้เข้าอบรมในระบบ</td></tr>`;
+                return;
+            }
+
+            trainees.forEach(t => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-3 px-4 font-medium whitespace-nowrap">${t.emp_id}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.full_name}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.department}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.emp_type}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.vehicle_type}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function handleAddTrainee(e) {
+            e.preventDefault();
+            const emp_id = document.getElementById("add-emp-id").value.trim();
+            const full_name = document.getElementById("add-full-name").value.trim();
+            const department = document.getElementById("add-department").value.trim();
+            const emp_type = document.getElementById("add-emp-type").value;
+            const vehicle_type = document.getElementById("add-vehicle-type").value;
+
+            if (trainees.some(t => t.emp_id === emp_id)) {
+                showMainAlert("รหัสพนักงานนี้มีอยู่ในระบบแล้ว", "error");
+                return;
+            }
+
+            trainees.push({ emp_id, full_name, department, emp_type, vehicle_type });
+            trainees.sort((a, b) => a.emp_id.localeCompare(b.emp_id));
+            saveState();
+            document.getElementById("add-trainee-form").reset();
+            renderTraineesTable();
+            populateEditDropdown();
+            showMainAlert(`เพิ่มข้อมูล ${full_name} (${emp_id}) เรียบร้อยแล้ว`, "success");
+        }
+
+        function populateEditDropdown() {
+            const select = document.getElementById("edit-select-trainee");
+            const form = document.getElementById("edit-trainee-form");
+            select.innerHTML = "";
+
+            if (trainees.length === 0) {
+                select.innerHTML = `<option value="">-- ไม่มีรายชื่อผู้เข้าอบรม --</option>`;
+                form.classList.add("hidden");
+                return;
+            }
+
+            form.classList.remove("hidden");
+            trainees.forEach(t => {
+                const opt = document.createElement("option");
+                opt.value = t.emp_id;
+                opt.textContent = `${t.emp_id} - ${t.full_name}`;
+                select.appendChild(opt);
+            });
+            populateEditForm();
+        }
+
+        function populateEditForm() {
+            const emp_id = document.getElementById("edit-select-trainee").value;
+            const t = trainees.find(x => x.emp_id === emp_id);
+            if (!t) return;
+
+            document.getElementById("edit-emp-id").value = t.emp_id;
+            document.getElementById("edit-full-name").value = t.full_name;
+            document.getElementById("edit-department").value = t.department;
+            document.getElementById("edit-emp-type").value = t.emp_type;
+            document.getElementById("edit-vehicle-type").value = t.vehicle_type;
+        }
+
+        function handleUpdateTrainee(e) {
+            e.preventDefault();
+            const emp_id = document.getElementById("edit-emp-id").value;
+            const idx = trainees.findIndex(x => x.emp_id === emp_id);
+            if (idx === -1) return;
+
+            trainees[idx].full_name = document.getElementById("edit-full-name").value.trim();
+            trainees[idx].department = document.getElementById("edit-department").value.trim();
+            trainees[idx].emp_type = document.getElementById("edit-emp-type").value;
+            trainees[idx].vehicle_type = document.getElementById("edit-vehicle-type").value;
+
+            saveState();
+            renderTraineesTable();
+            populateEditDropdown();
+            document.getElementById("edit-select-trainee").value = emp_id;
+            populateEditForm();
+            showMainAlert("อัปเดตข้อมูลผู้เข้าอบรมเรียบร้อยแล้ว", "success");
+        }
+
+        function handleDeleteTrainee() {
+            const emp_id = document.getElementById("edit-emp-id").value;
+            if (!emp_id) return;
+
+            trainees = trainees.filter(x => x.emp_id !== emp_id);
+            evaluations = evaluations.filter(x => x.emp_id !== emp_id);
+            saveState();
+            renderTraineesTable();
+            populateEditDropdown();
+            showMainAlert(`ลบข้อมูลรหัสพนักงาน ${emp_id} เรียบร้อยแล้ว`, "warning");
+        }
+
+        // ------------------------------------------
+        // 7. PAGE 2: INDIVIDUAL EVALUATION (COUNT STEPPER)
+        // ------------------------------------------
+        let currentMistakeCounts = {};
+
+        function populateEvalDropdown() {
+            const select = document.getElementById("eval-select-trainee");
+            select.innerHTML = "";
+            if (trainees.length === 0) {
+                document.getElementById("eval-info-banner").textContent = "กรุณาเพิ่มรายชื่อผู้เข้าอบรมก่อนทำการประเมิน";
+                document.getElementById("eval-criteria-container").innerHTML = "";
+                document.getElementById("eval-metrics-container").innerHTML = "";
+                return;
+            }
+            trainees.forEach(t => {
+                const opt = document.createElement("option");
+                opt.value = t.emp_id;
+                opt.textContent = `${t.emp_id} - ${t.full_name} | ${t.department} (${t.vehicle_type})`;
+                select.appendChild(opt);
+            });
+            renderEvaluationForm();
+        }
+
+        function renderEvaluationForm() {
+            const emp_id = document.getElementById("eval-select-trainee").value;
+            const t = trainees.find(x => x.emp_id === emp_id);
+            if (!t) return;
+
+            currentMistakeCounts = {};
+
+            // Update Info Banner
+            document.getElementById("eval-info-banner").innerHTML = `
+                <strong>ผู้เข้าอบรม:</strong> ${t.full_name} &nbsp;|&nbsp;
+                <strong>แผนก:</strong> ${t.department} &nbsp;|&nbsp;
+                <strong>ประเภทรถที่อบรม:</strong> ${t.vehicle_type}
+            `;
+
+            // Render Criteria with 3-part Stepper Rows
+            const container = document.getElementById("eval-criteria-container");
+            container.innerHTML = "";
+            const criteriaGroups = VEHICLE_CRITERIA[t.vehicle_type] || [];
+
+            criteriaGroups.forEach(group => {
+                let itemsHtml = group.items.map(item => {
+                    currentMistakeCounts[item.id] = 0;
+                    return `
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center py-3 px-3 rounded-lg hover:bg-gray-50 transition border-b border-gray-100 last:border-b-0">
+                            <!-- Part 1: Sub-item name & points per time -->
+                            <div class="md:col-span-6">
+                                <span class="text-sm font-medium text-[#31333f]">${item.label}</span>
+                                <span class="text-xs text-gray-500 ml-1">(หัก ${item.deduct} คะแนน/ครั้ง)</span>
+                            </div>
+
+                            <!-- Part 2: Stepper (- / count / +) -->
+                            <div class="md:col-span-3 flex items-center md:justify-center gap-2">
+                                <button type="button" onclick="adjustMistakeCount('${item.id}', -1)"
+                                    class="w-9 h-9 rounded-lg bg-[#f0f2f6] hover:bg-gray-200 text-[#31333f] font-bold text-base flex items-center justify-center transition select-none">
+                                    −
+                                </button>
+                                <span id="count-${item.id}" class="w-10 text-center text-sm font-semibold text-[#31333f] tabular-nums">0</span>
+                                <button type="button" onclick="adjustMistakeCount('${item.id}', 1)"
+                                    class="w-9 h-9 rounded-lg bg-[#f0f2f6] hover:bg-gray-200 text-[#31333f] font-bold text-base flex items-center justify-center transition select-none">
+                                    +
+                                </button>
+                            </div>
+
+                            <!-- Part 3: Real-time deducted points -->
+                            <div class="md:col-span-3 md:text-right">
+                                <span id="deduct-${item.id}" class="text-sm font-medium text-gray-400">0 คะแนน</span>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+
+                container.innerHTML += `
+                    <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+                        <h3 class="text-base font-bold text-[#31333f] mb-2 pb-2 border-b border-gray-100">
+                            ${group.main_topic} <span class="text-sm font-normal text-gray-500">(คะแนนเต็ม ${group.max_score} คะแนน)</span>
+                        </h3>
+                        <div>${itemsHtml}</div>
+                    </div>
+                `;
+            });
+
+            recalculateEvalMetrics();
+        }
+
+        function adjustMistakeCount(itemId, delta) {
+            const current = currentMistakeCounts[itemId] || 0;
+            const next = Math.max(0, Math.min(20, current + delta));
+            currentMistakeCounts[itemId] = next;
+
+            const countEl = document.getElementById("count-" + itemId);
+            if (countEl) countEl.textContent = next;
+
+            recalculateEvalMetrics();
+        }
+
+        function resetEvaluationCounts() {
+            Object.keys(currentMistakeCounts).forEach(itemId => {
+                currentMistakeCounts[itemId] = 0;
+                const countEl = document.getElementById("count-" + itemId);
+                if (countEl) countEl.textContent = "0";
+            });
+            recalculateEvalMetrics();
+            showMainAlert("รีเซ็ตจำนวนครั้งที่ผิดทั้งหมดเป็น 0 เรียบร้อยแล้ว", "info");
+        }
+
+        function recalculateEvalMetrics() {
+            const emp_id = document.getElementById("eval-select-trainee").value;
+            const t = trainees.find(x => x.emp_id === emp_id);
+            if (!t) return;
+
+            const criteriaGroups = VEHICLE_CRITERIA[t.vehicle_type] || [];
+            const topicScores = {};
+            const deductedList = [];
+            let totalScore = 0;
+
+            criteriaGroups.forEach(group => {
+                let topicDeducted = 0;
+                group.items.forEach(item => {
+                    const count = currentMistakeCounts[item.id] || 0;
+                    const itemDeduct = count * item.deduct;
+                    topicDeducted += itemDeduct;
+
+                    // Update real-time item deduction badge
+                    const deductEl = document.getElementById("deduct-" + item.id);
+                    if (deductEl) {
+                        if (itemDeduct > 0) {
+                            deductEl.textContent = `หัก -${itemDeduct} คะแนน`;
+                            deductEl.className = "text-sm font-semibold text-[#ff4b4b]";
+                        } else {
+                            deductEl.textContent = "0 คะแนน";
+                            deductEl.className = "text-sm font-medium text-gray-400";
+                        }
+                    }
+
+                    if (count > 0) {
+                        deductedList.push(`${item.label} (ผิด ${count} ครั้ง, -${itemDeduct} คะแนน)`);
+                    }
+                });
+
+                const score = Math.max(0, group.max_score - topicDeducted);
+                topicScores[group.main_topic] = score;
+                totalScore += score;
+            });
+
+            // Render Metric Cards
+            const metricsEl = document.getElementById("eval-metrics-container");
+            metricsEl.innerHTML = "";
+
+            Object.entries(topicScores).forEach(([topic, score]) => {
+                metricsEl.innerHTML += `
+                    <div class="bg-[#f0f2f6]/60 border border-gray-200 rounded-xl p-4">
+                        <p class="text-xs text-gray-500 truncate" title="${topic}">${topic}</p>
+                        <p class="text-2xl font-bold text-[#31333f] mt-1">${score} <span class="text-sm font-normal text-gray-500">คะแนน</span></p>
+                    </div>
+                `;
+            });
+
+            metricsEl.innerHTML += `
+                <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+                    <p class="text-xs text-red-700 font-medium">คะแนนรวมทั้งหมด</p>
+                    <p class="text-2xl font-bold text-[#ff4b4b] mt-1">${totalScore} / 20</p>
+                </div>
+            `;
+
+            const deductedDetails = deductedList.length > 0 ? deductedList.join(", ") : "ไม่มีข้อผิดพลาด";
+            return { topicScores, totalScore, deductedDetails };
+        }
+
+        function handleSaveEvaluation() {
+            const emp_id = document.getElementById("eval-select-trainee").value;
+            const t = trainees.find(x => x.emp_id === emp_id);
+            if (!t) return;
+
+            const { topicScores, totalScore, deductedDetails } = recalculateEvalMetrics();
+            const now = new Date();
+            const dateStr = now.getFullYear() + "-" +
+                String(now.getMonth() + 1).padStart(2, "0") + "-" +
+                String(now.getDate()).padStart(2, "0") + " " +
+                String(now.getHours()).padStart(2, "0") + ":" +
+                String(now.getMinutes()).padStart(2, "0");
+
+            evaluations.unshift({
+                eval_id: Date.now(),
+                emp_id: t.emp_id,
+                vehicle_type: t.vehicle_type,
+                topic_scores: topicScores,
+                total_score: totalScore,
+                deducted_details: deductedDetails,
+                eval_date: dateStr
+            });
+            saveState();
+            showMainAlert(`บันทึกผลการประเมินของรหัสพนักงาน ${t.emp_id} (${t.full_name}) สำเร็จ — คะแนนรวม ${totalScore}/20`, "success");
+        }
+
+        // ------------------------------------------
+        // 8. PAGE 3: SUMMARY TABLE & CSV EXPORT
+        // ------------------------------------------
+        function renderSummaryTable() {
+            const vehicle = document.getElementById("summary-vehicle-filter").value;
+            const criteriaGroups = VEHICLE_CRITERIA[vehicle] || [];
+            const topicCols = criteriaGroups.map(g => g.main_topic);
+
+            // Render Header
+            const thead = document.getElementById("summary-table-head");
+            thead.innerHTML = `
+                <tr>
+                    <th class="py-3 px-4 font-semibold whitespace-nowrap">รหัสพนักงาน</th>
+                    <th class="py-3 px-4 font-semibold whitespace-nowrap">ชื่อ-นามสกุล</th>
+                    <th class="py-3 px-4 font-semibold whitespace-nowrap">แผนก</th>
+                    ${topicCols.map(c => `<th class="py-3 px-4 font-semibold whitespace-nowrap text-center">${c}</th>`).join("")}
+                    <th class="py-3 px-4 font-semibold whitespace-nowrap text-center">คะแนนรวมทั้งหมด/20</th>
+                    <th class="py-3 px-4 font-semibold min-w-[240px]">รายละเอียดข้อผิดพลาดที่ถูกหัก</th>
+                    <th class="py-3 px-4 font-semibold whitespace-nowrap">วันที่ประเมิน</th>
+                </tr>
+            `;
+
+            // Filter Evaluations
+            const filtered = evaluations.filter(e => e.vehicle_type === vehicle);
+            const tbody = document.getElementById("summary-table-body");
+            tbody.innerHTML = "";
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${topicCols.length + 6}" class="py-8 text-center text-gray-400">ยังไม่มีข้อมูลผลการประเมินสำหรับ ${vehicle}</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(ev => {
+                const t = trainees.find(x => x.emp_id === ev.emp_id) || { full_name: "-", department: "-" };
+                const scoreCells = topicCols.map(c => `<td class="py-3 px-4 text-center">${ev.topic_scores[c] ?? "-"}</td>`).join("");
+                const detailsText = ev.deducted_details || "ไม่มีข้อผิดพลาด";
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-3 px-4 font-medium whitespace-nowrap">${ev.emp_id}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.full_name}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${t.department}</td>
+                        ${scoreCells}
+                        <td class="py-3 px-4 text-center font-bold text-[#ff4b4b] whitespace-nowrap">${ev.total_score} / 20</td>
+                        <td class="py-3 px-4 text-xs text-gray-600">${detailsText}</td>
+                        <td class="py-3 px-4 text-gray-500 whitespace-nowrap">${ev.eval_date}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function downloadSummaryCSV() {
+            const vehicle = document.getElementById("summary-vehicle-filter").value;
+            const criteriaGroups = VEHICLE_CRITERIA[vehicle] || [];
+            const topicCols = criteriaGroups.map(g => g.main_topic);
+            const filtered = evaluations.filter(e => e.vehicle_type === vehicle);
+
+            if (filtered.length === 0) {
+                showMainAlert("ไม่มีข้อมูลสำหรับดาวน์โหลด", "warning");
+                return;
+            }
+
+            const headers = ["รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก", ...topicCols, "คะแนนรวมทั้งหมด/20", "รายละเอียดข้อผิดพลาดที่ถูกหัก", "วันที่ประเมิน"];
+            const rows = filtered.map(ev => {
+                const t = trainees.find(x => x.emp_id === ev.emp_id) || { full_name: "-", department: "-" };
+                return [
+                    ev.emp_id,
+                    t.full_name,
+                    t.department,
+                    ...topicCols.map(c => ev.topic_scores[c] ?? ""),
+                    `${ev.total_score} / 20`,
+                    ev.deducted_details || "ไม่มีข้อผิดพลาด",
+                    ev.eval_date
+                ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(",");
+            });
+
+            // UTF-8 BOM for Thai support in Excel
+            const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", `summary_${vehicle}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // ------------------------------------------
+        // 9. INITIALIZE ON LOAD
+        // ------------------------------------------
+        window.onload = function () {
+            if (currentUser) {
+                enterApp();
+            }
+        };
+    </script>
+</body>
+</html>
